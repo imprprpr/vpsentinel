@@ -236,7 +236,7 @@ class SubEngine:
                 from edt_optimizer import endpoints, fingerprint
                 expected = fingerprint(endpoints(edt))
                 verified = edt['optimizer'].get('verified_pools', {})
-                verified_isps = {isp for isp, pool in verified.items() if pool.get('fingerprint')==expected and time.time()-pool['timestamp']<21600}
+                verified_isps = {isp for isp, pool in verified.items() if pool.get('fingerprint')==expected and (not edt.get('auto_refresh_clean_ips', True) or time.time()-pool['timestamp']<21600)}
                 verified_ips = {isp: verified[isp]['ips'] for isp in verified_isps}
 
             nodes = []
@@ -427,7 +427,21 @@ class SubEngine:
                 edt_proxies.append(cp)
                 edt_names.append(cp['name'])
 
-        all_proxies = native_proxies + edt_proxies
+        # 5b. Clash dialer-proxy chained acceleration nodes (EDT front -> native/custom Trojan exits)
+        edt_chain_proxies = []
+        edt_chain_names = []
+        if edt_names:
+            front_group = '边缘-自动测速' if rules_cfg.get('auto_test', True) else edt_names[0]
+            for np_item in native_proxies:
+                if np_item.get('type') == 'trojan' and not np_item.get('dialer-proxy') and np_item.get('network', 'tcp') == 'tcp':
+                    cp_chain = dict(np_item)
+                    chain_name = _unique(f"🔗 [EDT链式] {np_item['name']}", edt_chain_names)
+                    cp_chain['name'] = chain_name
+                    cp_chain['dialer-proxy'] = front_group
+                    edt_chain_proxies.append(cp_chain)
+                    edt_chain_names.append(chain_name)
+
+        all_proxies = native_proxies + edt_proxies + edt_chain_proxies
 
         if not native_names and not edt_names:
             native_names = ['DIRECT']
@@ -465,6 +479,7 @@ class SubEngine:
             if rules_cfg.get('auto_test', True):
                 edt_group_proxies.append('边缘-自动测速')
             edt_group_proxies.extend(edt_names)
+            edt_group_proxies.extend(edt_chain_names)
 
             proxy_groups.append({
                 'name': '边缘节点 (EDT)',

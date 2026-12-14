@@ -1,5 +1,7 @@
 # VPSentinel
 
+> **v2.8.0 · 2026-12-14**：新增 1GB 内存小鸡极限压榨脚本、EDT 每日端到端巡检自愈守护进程，以及 Clash `dialer-proxy` / WebSocket `socks5` 链式代理支持。
+
 > **v2.7.0 · 2026-10-16**：[版本说明](https://github.com/imprprpr/vpsentinel/releases/tag/v2.7.0) · [更新日志](CHANGELOG.md) · [Release 模板](.github/RELEASE_TEMPLATE.md)
 
 > **2026-10-13 安全整改**：升级前请阅读 [升级与验证说明](docs/SECURITY-REMEDIATION-2026-10-13.md)。管理、订阅、Mesh 监控和证书同步使用不同凭证；新安装采用普通用户服务与受限本地辅助服务。
@@ -54,6 +56,40 @@
 | **私有微服务套件** | 预置 Docker 容器化编排：Uptime Kuma 态势感知监控、Alist 分布式多存储聚合挂载、Sub-Store 订阅处理流水线（内置前后端一体化）。 |
 | **即时阻断告警** | 支持 Telegram Bot、Discord Webhook、Bark (iOS) 及自定义 Webhook，被墙/自愈/换 IP 即刻推送到手。 |
 | **自适应控制台** | 实时监控、手机底部导航、可滚动设置弹窗；路由保留当前模块及订阅格式，支持刷新和浏览器前进、后退。 |
+
+---
+
+## v2.8.0 新增：1GB 小鸡极限优化与 EDT 每日自愈链式方案
+
+针对甲骨文 `VM.Standard.E2.1.Micro`（1/8 OCPU / 1 GB 内存 / 50 GB 磁盘）等低配小鸡与双机容灾场景，新增以下开箱即用的优化与自愈能力：
+
+### 1. 1GB 内存小鸡一键极限压榨（`scripts/optimize-low-mem-vps.sh`）
+```bash
+# 基础优化（2GB Swap + zram + 真 fq BBR + 0内存SSH防爆破 + 服务优先级）
+sudo bash scripts/optimize-low-mem-vps.sh
+
+# 极限压榨（额外停用 snapd 与 oracle-cloud-agent，再省 ~120 MiB 内存）
+sudo bash scripts/optimize-low-mem-vps.sh --disable-cloud-agent
+```
+* **真实 `fq` 队列持久化**：通过 `tc qdisc replace` 与 `ens3-fq.service` 防止网卡停留在 `pfifo_fast` / `fq_codel`，确保 BBR pacing 满血生效。
+* **防缓冲膨胀与连接保活**：`tcp_notsent_lowat=16384`、`tcp_mtu_probing=1`、`tcp_keepalive_*` 及时回收僵尸连接；读写缓冲上限调整为适合 1GB 内存的 `16 MiB`。
+* **内存压缩与优先级护栏**：启用 `512 MiB zram`（`zstd`，优先级高于硬盘 Swap）；`x-ui` 设为 `Nice=-10`、`GOMEMLIMIT=220MiB`，`vpsentinel` 设为 `Nice=5`、`MemoryMax=280M`。
+* **0 内存 SSH 防爆破**：内核态 `iptables hashlimit` 限制单 IP 高频 SSH 握手，不依赖额外守护进程。
+
+### 2. EdgeTunnel 每日巡检自愈守护（`scripts/edt-daily-watchdog.py`）
+```bash
+sudo cp scripts/edt-daily-watchdog.py /usr/local/libexec/
+sudo chmod 755 /usr/local/libexec/edt-daily-watchdog.py
+sudo cp systemd/edt-daily-watchdog.service systemd/edt-daily-watchdog.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now edt-daily-watchdog.timer
+```
+* **端到端真链路校验**：每天定时对当前池内每个优选 IP 进行完整 `TLS + WebSocket + VLESS + 落地出口` 实测。
+* **保优去劣、自动替补**：健康的已有 IP 原样保留（不因海外机房测速盲目覆盖国内优选池），仅剔除失效 IP 并自动从实时源拉取候选验证补齐。
+
+### 3. EDT 链式代理与 Clash `dialer-proxy` 自动生成（`sub_engine.py`）
+* **全客户端通用链式**：支持在 `edgetunnel.path` 中直接配置 `/?ed=2560&socks5=<user>:<pass>@<ip>:<port>`，经 Cloudflare 优选节点直达静态住宅落地，不绕路中转 VPS。
+* **Clash / Mihomo `dialer-proxy` 链式**：启用 EDT 时，自动为原生及自定义 Trojan 节点生成 `🔗 [EDT链式] <节点名>`（以 `边缘-自动测速` 作为前置跳板）。
+* **锁定生效**：当 `auto_refresh_clean_ips` 设为 `false` 时，不再受 6 小时过期限制，直接稳定下发经过实测或每日巡检维护的优选池。
 
 ---
 

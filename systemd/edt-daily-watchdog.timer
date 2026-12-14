@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Daily EdgeTunnel Clean-IP Health Watchdog once per day
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 UTC
+RandomizedDelaySec=600
+Persistent=true
+
+[Install]
+WantedBy=timers.target

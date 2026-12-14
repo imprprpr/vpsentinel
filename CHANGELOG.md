@@ -17,6 +17,13 @@ All notable changes to the **Oracle Sentinel** project will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.0] - 2026-12-14
+
+### Added
+- 新增 1GB 内存小鸡一键优化脚本 `scripts/optimize-low-mem-vps.sh`（2GB Swap + 512MiB zram + 真 `fq` BBR + `ens3-fq.service` + `tcp_notsent_lowat` / `tcp_mtu_probing` + `iptables hashlimit` SSH 防爆破 + `x-ui`/`vpsentinel` CPU 与内存护栏）。
+- 新增 EdgeTunnel 每日端到端巡检自愈守护进程 `scripts/edt-daily-watchdog.py` 及 `systemd/edt-daily-watchdog.{service,timer}`，保留健康优选 IP 并自动替补失效节点。
+- `sub_engine.py` 新增 Clash `dialer-proxy` 自动链式加速节点生成，并在关闭 `auto_refresh_clean_ips` 时持久化保留人工/巡检维护的优选池。
+
 ## [2.7.0] - 2026-10-16
 
 ### Added

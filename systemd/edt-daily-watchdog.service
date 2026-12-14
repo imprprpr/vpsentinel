@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily EdgeTunnel Clean-IP Health Watchdog & Auto-Replacer
+After=network-online.target vpsentinel.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Nice=10
+ExecStart=/opt/vpsentinel/venv/bin/python3 /usr/local/libexec/edt-daily-watchdog.py
